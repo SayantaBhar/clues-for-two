@@ -727,6 +727,12 @@ button {
   background: #323032;
 }
 
+#players #panel #reset-scoreboard::before, #players #panel #reset-scoreboard::after {
+  content: "↺";
+  margin-left: 1ex;
+  margin-right: 1ex;
+}
+
 #players #panel #randomize-teams {
   position: relative;
   width: 96%;
