@@ -776,8 +776,7 @@ function updatePlayerlist(players){
     // Create a li element for each player
     let li = document.createElement('li');
     li.innerText = players[i].nickname
-    // If the player is a spymaster, put brackets around their name
-    if (players[i].role === 'spymaster') li.innerText = "[" + players[i].nickname + "]"
+    if (players[i].role === 'spymaster') li.classList.add('spymaster')
     else if (players[i].guessProposal !== null){
       let guessProposal = document.createElement('span')
       guessProposal.classList.add('guess-proposal')

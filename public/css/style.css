@@ -797,6 +797,14 @@ button {
   color: #222222;
 }
 
+#players #panel li.spymaster {
+  font-weight: bold;
+}
+
+#players #panel li.spymaster::before {
+  content: "🕵";
+}
+
 #players #panel .guess-proposal, #players #panel .guess-placeholder {
   font-size: 0.8em;
   line-height: 1;
