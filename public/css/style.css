@@ -797,11 +797,14 @@ button {
   color: #222222;
 }
 
-#players #panel .guess-proposal {
+#players #panel .guess-proposal, #players #panel .guess-placeholder {
   font-size: 0.8em;
   line-height: 1;
   padding-bottom: 0.5em;
   display: block;
+}
+#players #panel .guess-placeholder::before {
+  content: "\a0";
 }
 #players #panel .guess-proposal::before {
   content: " (";

@@ -783,6 +783,10 @@ function updatePlayerlist(players){
       guessProposal.classList.add('guess-proposal')
       guessProposal.innerText = players[i].guessProposal
       li.appendChild(guessProposal)
+    } else {
+      let guessPlaceholder = document.createElement('span')
+      guessPlaceholder.classList.add('guess-placeholder')
+      li.appendChild(guessPlaceholder)
     }
     // Add the player to their teams ul
     if (players[i].team === 'undecided'){
