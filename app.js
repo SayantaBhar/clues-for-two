@@ -590,7 +590,13 @@ function switchRole(socket, data){
   if (currentPlayer.role === 'spymaster'){
     // Dissallow the client a role switch if they're already spymaster
     //   so they've seen the answers.
-    socket.emit('switchRoleResponse', {success:false})
+    socket.emit('switchRoleResponse', {success:false, role:currentPlayer.role})
+    return
+  }
+
+  if (data.gameId && data.gameId != ROOM_LIST[room].game.id) {
+    // When reconnecting, only change role if reconnecting to same game.
+    socket.emit('switchRoleResponse', {success:false, role:currentPlayer.role})
     return
   }
 
@@ -599,7 +605,8 @@ function switchRole(socket, data){
     for (let player in ROOM_LIST[room].players) {
       const otherPlayer = PLAYER_LIST[player];
       if (otherPlayer !== currentPlayer && otherPlayer.team === currentPlayer.team && otherPlayer.role === 'spymaster') {
-        socket.emit('switchRoleResponse', {success:false})
+        socket.emit('switchRoleResponse',
+                    {success:false, role:currentPlayer.role})
         return
       }
     }

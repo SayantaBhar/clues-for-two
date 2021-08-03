@@ -89,6 +89,7 @@ let colorAndTypeToTextMap = {"red" : "red", "blue" : "blue", "neutral" : "neutra
 // Default game settings
 let playerRole = 'guesser'
 let playerTeam = 'observer'
+let gameId = ''
 let difficulty = 'normal'
 let mode = 'casual'
 let consensus = 'single'
@@ -349,6 +350,7 @@ socket.on('disconnect', () => {
     reconnectSettings = {
       'team': playerTeam,
       'role': playerRole,
+      'gameId': gameId,
     }
   }
 
@@ -382,7 +384,10 @@ socket.on('joinResponse', (data) =>{        // Response to joining room
 
     if (reconnectSettings != null) {
       socket.emit('joinTeam', { team: reconnectSettings.team })
-      socket.emit('switchRole', { role: reconnectSettings.role })
+      socket.emit('switchRole', {
+        role: reconnectSettings.role,
+        gameId: reconnectSettings.gameId
+      })
       reconnectSettings = null
     }
   } else {
@@ -465,15 +470,15 @@ socket.on('serverMessage', (data) => {    // Response to Server message
 })
 
 socket.on('switchRoleResponse', (data) =>{  // Response to Switching Role
+  playerRole = data.role;
+  if (playerRole === 'guesser') {
+    buttonRoleGuesser.disabled = true;
+    buttonRoleSpymaster.disabled = false;
+  } else if (playerRole === 'spymaster') {
+    buttonRoleGuesser.disabled = false;
+    buttonRoleSpymaster.disabled = true;
+  }
   if(data.success){
-    playerRole = data.role;
-    if (playerRole === 'guesser') {
-      buttonRoleGuesser.disabled = true;
-      buttonRoleSpymaster.disabled = false;
-    } else {
-      buttonRoleGuesser.disabled = false;
-      buttonRoleSpymaster.disabled = true;
-    }
     wipeBoard();
   }
 })
@@ -493,6 +498,7 @@ socket.on('gameState', (data) =>{           // Response to gamestate update
   if (data.team) {
     playerTeam = data.team
     playerRole = data.role
+    gameId = data.game.id
     bodyElement.className = 'team-' + playerTeam
   }
 

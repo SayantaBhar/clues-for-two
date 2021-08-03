@@ -43,6 +43,7 @@ class Game{
   }
 
   init(){
+    this.id = new Date().toString()
     this.randomTurn()   // When game is created, select red or blue to start, randomly
     this.over = false   // Whether or not the game has been won / lost
     this.winner = ''    // Winning team
