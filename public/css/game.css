@@ -344,6 +344,11 @@ body.team-blue.active {
   bottom: 0;
 }
 
+#board .tile .trolls {
+  top: auto;
+  bottom: 0;
+}
+
 #board .tile .tileOverlay {
   position: absolute;
   left: 0;
@@ -362,6 +367,14 @@ body.team-blue.active {
 
 #board .tile.proposed .proposals.blue {
   background-color: var(--blue-team-light-color, rgb(168, 216, 235));
+}
+
+#board .tile.trolled .trolls.red {
+  background-color: var(--blue-team-light-color, rgb(168, 216, 235));
+}
+
+#board .tile.trolled .trolls.blue {
+  background-color: var(--red-team-light-color, rgb(236, 170, 170));
 }
 
 

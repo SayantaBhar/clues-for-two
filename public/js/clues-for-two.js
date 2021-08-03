@@ -517,12 +517,19 @@ socket.on('gameState', (data) =>{           // Response to gamestate update
   updatePlayerlist(data.players)        // Update the player list for the room
 
   proposals = []
+  trolls = []
   for (let i in data.players){
     let guessProposal = data.players[i].guessProposal
     if (guessProposal !== null){
-      proposals[guessProposal] = proposals[guessProposal]
-                                   ? proposals[guessProposal] + 1
-                                   : 1;
+      if (data.players[i].team == data.game.turn) {
+        proposals[guessProposal] = proposals[guessProposal]
+                                     ? proposals[guessProposal] + 1
+                                     : 1;
+      } else {
+        trolls[guessProposal] = trolls[guessProposal]
+                                     ? trolls[guessProposal] + 1
+                                     : 1;
+      }
     }
   }
 
@@ -540,7 +547,7 @@ socket.on('gameState', (data) =>{           // Response to gamestate update
   }
 
   // Update the board display
-  updateBoard(data.game.board, proposals, data.game.over, data.game.turn, data.team, data.game.clueWords)
+  updateBoard(data.game.board, proposals, trolls, data.game.over, data.game.turn, data.team, data.game.clueWords)
   updateLog(data.game.log, data.team, data.game.over)
 
   updatePalette(data);
@@ -683,7 +690,7 @@ function updatePacks(game){
 }
 
 // Update the board
-function updateBoard(board, proposals, gameOver, turn, team, clueWords){
+function updateBoard(board, proposals, trolls, gameOver, turn, team, clueWords){
   // Add description classes to each tile depending on the tiles color
   for (let x = 0; x < 5; x++){
     let row = document.getElementById('row-' + (x+1))
@@ -704,11 +711,27 @@ function updateBoard(board, proposals, gameOver, turn, team, clueWords){
       if (tile.type === 'neutral') button.className += " n"// Neutral tile
       if (tile.type === 'death') button.className += " d"  // Death tile
       if (tile.flipped) button.className += " flipped"     // Flipped tile
-      if (tile.word in proposals) { button.className += " proposed" // proposed guess
-        let span = document.createElement('span')
-        span.innerText = '🤔'.repeat(proposals[tile.word])
-        span.className = 'tileOverlay proposals ' + turn
-        button.appendChild(span)
+      if (tile.word in proposals || tile.word in trolls) {
+        let trollSpan = null
+        if (tile.word in trolls) {
+          button.className += " trolled" // proposed guess
+          trollSpan = document.createElement('span')
+          trollSpan.innerText = '😈'.repeat(trolls[tile.word])
+          trollSpan.className = 'tileOverlay trolls ' + turn
+        }
+        if (tile.word in proposals) {
+          button.className += " proposed" // proposed guess
+          let span = document.createElement('span')
+          span.innerText = '🤔'.repeat(proposals[tile.word])
+          span.className = 'tileOverlay proposals ' + turn
+          if (trollSpan) {
+            trollSpan.classList.remove('tileOverlay')
+            span.appendChild(trollSpan)
+          }
+          button.appendChild(span)
+        } else {
+          button.appendChild(trollSpan)
+        }
       }
       if (playerRole === 'spymaster' || gameOver) {
         button.className += " s"    // Flag all tiles if the client is a spy master

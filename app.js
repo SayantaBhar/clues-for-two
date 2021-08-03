@@ -690,6 +690,24 @@ function clickTile(socket, data){
         gameUpdate(room)  // Update everyone in the room
       }
     }
+  }else if(settings.enableTrolling){ // Is other team's turn
+    if (!roomDetails.game.over){  // If the game is not over
+      let guess = roomDetails.game.board[data.i][data.j].word
+      let now = new Date()
+      // If player already made this guess, then toggle to them not making any guess.
+      if (playerDetails.guessProposal === guess){
+        playerDetails.guessProposal = null
+        playerDetails.lastGuessTime = now
+        gameUpdate(room)  // Update everyone in the room
+        return
+      }
+      if (now - playerDetails.lastGuessTime < settings.minGuessDelay){
+        return
+      }
+      playerDetails.guessProposal = guess
+      playerDetails.lastGuessTime = now
+      gameUpdate(room)
+    }
   }
   // Fall-through means that spymaster clicked an invalid tile.
   if (playerDetails.role === 'spymaster'){
