@@ -3,6 +3,7 @@ var config = module.exports = {
   requireHttps: false,
 
   timeout: 2100, // # of seconds until kicked for afk (35min)
+  minGuessDelay: 1000, // minimum # of milliseconds between guesses
 
   // Daily Server Restart time
   // UTC 01:30:00 = 7AM IST

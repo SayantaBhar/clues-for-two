@@ -146,6 +146,7 @@ class Player {
     this.team = 'undecided'
     this.role = 'guesser'
     this.guessProposal = null
+    this.lastGuessTime = null
     this.timeout = settings.timeout // # of seconds until kicked for afk
     this.afktimer = this.timeout
 
@@ -286,11 +287,17 @@ io.sockets.on('connection', function(socket){
       var doEndTurn = true
       // check for consensus
       if (roomDetails.consensus === 'consensus') {
+        let now = new Date()
         if (player.guessProposal === game.endTurnString) {
           player.guessProposal = null
+          player.lastGuessTime = now
           doEndTurn = false
         } else {
+          if (now - player.lastGuessTime < settings.minGuessDelay){
+            return
+          }
           player.guessProposal = game.endTurnString
+          player.lastGuessTime = now
 
           for (let player in roomDetails.players){
             if (PLAYER_LIST[player].guessProposal !== game.endTurnString && PLAYER_LIST[player].role !== 'spymaster' && PLAYER_LIST[player].team === game.turn){
@@ -551,6 +558,7 @@ function newGame(socket, data){
     for (let player in ROOM_LIST[room].players) {
       PLAYER_LIST[player].role = 'guesser';
       PLAYER_LIST[player].guessProposal = null;
+      PLAYER_LIST[player].lastGuessTime = null;
       const playerSocket = SOCKET_LIST[player]
       playerSocket.emit('switchRoleResponse', {success: true, role: 'guesser'})
       playerSocket.emit('newGameResponse', {success: true})
@@ -641,13 +649,19 @@ function clickTile(socket, data){
         var doFlip = true
         if (roomDetails.consensus === 'consensus'){
           let guess = roomDetails.game.board[data.i][data.j].word
+          let now = new Date()
           // If player already made this guess, then toggle to them not making any guess.
           if (playerDetails.guessProposal === guess){
             playerDetails.guessProposal = null
+            playerDetails.lastGuessTime = now
             gameUpdate(room)  // Update everyone in the room
             return
           }
+          if (now - playerDetails.lastGuessTime < settings.minGuessDelay){
+            return
+          }
           playerDetails.guessProposal = guess
+          playerDetails.lastGuessTime = now
           for (let player in roomDetails.players){
             if (PLAYER_LIST[player].guessProposal !== guess && PLAYER_LIST[player].role !== 'spymaster' && PLAYER_LIST[player].team === roomDetails.game.turn){
               doFlip = false
