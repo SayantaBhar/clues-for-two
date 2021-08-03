@@ -220,6 +220,7 @@ body.team-blue.active {
   z-index: 1;
   bottom: 0;
   font-size: 0.7em;
+  color: white;
 }
 #board .s.canClue.r::after {
   background: var(--red-team-deep-color, #B32728);
