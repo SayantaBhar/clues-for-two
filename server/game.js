@@ -122,7 +122,7 @@ class Game{
       this.clueWords.forEach(word => {
         for (let i = 0; i < 5; i++){
           for (let j = 0; j < 5; j++){
-            if (this.board[i][j].word === word){
+            if (this.board[i][j].word === word.word){
               if (!this.board[i][j].clues) this.board[i][j].clues = []
               this.board[i][j].clues.push(clue)
             }

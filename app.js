@@ -638,17 +638,17 @@ function clickTile(socket, data){
     if (!roomDetails.game.over){  // If the game is not over
       if (playerDetails.role === 'spymaster'){
         // Only allow setting clue words while choosing clue.
-        // And they must be correct answers.
-        if (game.clue === null && tile.type === playerDetails.team){
-          const word = tile.word
+        if (game.clue === null){
+          const word = JSON.stringify({ 'word': tile.word, 'type': tile.type })
           // Use Set to be sure there aren't duplicates.
-          const clueWords = new Set(game.clueWords)
+          const clueWords = new Set(game.clueWords.map(JSON.stringify))
           if (!clueWords.delete(word)){
             clueWords.add(word)
           }
-          game.clueWords = [...clueWords]
+          game.clueWords = [...clueWords].map(JSON.parse)
           const num = game.clueWords.length
-          socket.emit('clueCountValue', {value: num == 0 ? '' : num})
+          const numCorrect = game.clueWords.filter(cw => cw.type === playerDetails.team).length
+          socket.emit('clueCountValue', {value: numCorrect == 0 ? (num == 0 ? '' : '0') : numCorrect})
           gameUpdate(room, socket.id)  // Update just the spymaster
           return
         }

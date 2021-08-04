@@ -754,13 +754,21 @@ function updateBoard(board, proposals, trolls, gameOver, turn, team, clueWords){
         }
       }
       if (playerRole === 'spymaster' && turn === team) {
-        if (clueWords.includes(tile.word)) button.className += " clueWord"
+        if (clueWords.find(w => w.word === tile.word)) button.className += " clueWord"
       }
       if (difficulty === 'hard') button.className += " h"         // Flag all tiles if game is in hard mode
     }
   }
   if (playerRole === 'spymaster' && turn === team) {
-    clueWordsList.innerText = clueWords.join(', ')
+    const correctList = clueWords.filter(w => w.type === turn).map(w => w.word).join(', ')
+    const incorrectList = clueWords.filter(w => w.type !== turn).map(w => w.word).join(', ')
+    if (correctList.length === 0 && incorrectList.length > 0 && clueCount.value == '0') {
+      clueWordsList.innerText = 'avoid ' + incorrectList
+    } else if (incorrectList.length > 0) {
+      clueWordsList.innerText = correctList + ', but may accidentally hit ' + incorrectList
+    } else {
+      clueWordsList.innerText = correctList
+    }
   }
   // Show the proper toggle options for the game difficulty
   if (difficulty === 'normal') {
@@ -877,11 +885,15 @@ function updateLog(log, team, over){
                             + "</span>"
     } else if (logEntry.event === 'declareClue'){
       let clueCountView = logEntry.clue.count === '' ? '' : (' ('+(logEntry.clue.count === 'unlimited' ? '∞' : logEntry.clue.count)+')')
-      logText.innerText = colorAndTypeToTextMap[logEntry.team] + ' clue "'
+      const correctList = logEntry.words.filter(w => w.type === logEntry.team).map(w => "<span class='tile " + w.type + "'>" + w.word + "</span>"
+).join(", ")
+      const incorrectList = logEntry.words.filter(w => w.type !== logEntry.team).map(w => "<span class='tile " + w.type + "'>" + w.word + "</span>"
+).join(", ")
+      logText.innerHTML = colorAndTypeToTextMap[logEntry.team] + ' clue "'
                            + logEntry.clue.word + '"' + clueCountView + " by " + logEntry.playerName
         + (logEntry.words.length > 0
             && (over || playerRole === 'spymaster' && logEntry.team === team)
-           ? ' for ' + logEntry.words.map(w => '"' + w + '"').join(", ")
+           ? ' for ' + correctList + (incorrectList.length > 0 ? (correctList.length > 0 ? ' while' : '') + ' avoiding ' : '') + incorrectList
            : '')
     } else {
       // Don't display this log event.
