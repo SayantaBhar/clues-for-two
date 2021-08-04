@@ -691,7 +691,7 @@ function clickTile(socket, data){
       }
     }
   }else if(settings.enableTrolling){ // Is other team's turn
-    if (!roomDetails.game.over){  // If the game is not over
+    if (!roomDetails.game.over && playerDetails.role !== 'spymaster'){  // If the game is not over
       let guess = roomDetails.game.board[data.i][data.j].word
       let now = new Date()
       // If player already made this guess, then toggle to them not making any guess.
