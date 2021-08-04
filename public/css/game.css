@@ -359,6 +359,7 @@ body.team-blue.active {
   max-height: 33%;
   font-size: 1em;
   color: white;
+  opacity: 70%;
 }
 
 #board .tile.proposed .proposals.red {
