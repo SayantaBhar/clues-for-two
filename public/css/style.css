@@ -642,7 +642,7 @@ button {
   margin: 0;
 }
 
-#players #panel .join-team {
+#players #panel .join-team, #players #panel .become-spymaster {
   text-transform: capitalize;
   position: relative;
   width: 46%;
@@ -653,7 +653,7 @@ button {
   font-weight: bold;
   color: #F8FDFF;
 }
-#players #panel .join-team:hover {
+#players #panel .join-team:hover, #players #panel .become-spymaster:hover {
   background: #323032 !important;
 }
 
@@ -700,16 +700,28 @@ button {
   background-size:30px 30px !important;
 }
 
-#players #panel #join-observers{
+#players #panel #join-observers, #players #panel #become-spymaster {
   width: 96% !important;
   border: 2px solid #DDDDDD;
   background: #DDDDDD;
   color: #222222;
 }
 
-#players #panel #join-observers:hover {
-  color: #DDDDDD;
+#players #panel #join-observers:hover, #players #panel #become-spymaster:hover {
+  color: #dddddd;
 }
+
+#players #panel #become-spymaster:disabled, #players #panel #become-spymaster:disabled:hover {
+  color: #888888 !important;
+  background: #cccccc !important;
+}
+
+#players #panel #become-spymaster::before, #players #panel #become-spymaster::after {
+  content: "🕵";
+  margin-left: 1ex;
+  margin-right: 1ex;
+}
+
 
 #players #panel #reset-scoreboard {
   position: relative;

@@ -47,8 +47,7 @@ let randomizeTeams = document.getElementById('randomize-teams')
 let endTurn = document.getElementById('end-turn')
 let newGame = document.getElementById('new-game')
 let clueDeclareButton = document.getElementById('declare-clue')
-let buttonRoleGuesser = document.getElementById('role-guesser')
-let buttonRoleSpymaster = document.getElementById('role-spymaster')
+let buttonRoleSpymaster = document.getElementById('become-spymaster')
 let toggleDifficulty = document.getElementById('player-difficulty')
 let buttonDifficultyNormal = document.getElementById('difficulty-normal')
 let buttonDifficultyHard = document.getElementById('difficulty-hard')
@@ -97,7 +96,6 @@ let consensus = 'single'
 // Show the proper toggle options
 buttonModeCasual.disabled = true;
 buttonModeTimed.disabled = false;
-buttonRoleGuesser.disabled = true;
 buttonRoleSpymaster.disabled = false;
 buttonConsensusSingle.disabled = true;
 buttonConsensusConsensus.disabled = false;
@@ -187,10 +185,6 @@ clueDeclareButton.onclick = () => {
 // User Picks spymaster Role
 buttonRoleSpymaster.onclick = () => { 
   socket.emit('switchRole', {role:'spymaster'})
-}
-// User Picks guesser Role
-buttonRoleGuesser.onclick = () => {   
-  socket.emit('switchRole', {role:'guesser'})
 }
 // User Picks Hard Difficulty
 buttonDifficultyHard.onclick = () => {
@@ -472,10 +466,8 @@ socket.on('serverMessage', (data) => {    // Response to Server message
 socket.on('switchRoleResponse', (data) =>{  // Response to Switching Role
   playerRole = data.role;
   if (playerRole === 'guesser') {
-    buttonRoleGuesser.disabled = true;
     buttonRoleSpymaster.disabled = false;
   } else if (playerRole === 'spymaster') {
-    buttonRoleGuesser.disabled = false;
     buttonRoleSpymaster.disabled = true;
   }
   if(data.success){
@@ -803,12 +795,17 @@ function updatePlayerlist(players){
   redTeam.innerHTML = ''
   blueTeam.innerHTML = ''
   observersList.innerHTML = ''
+  buttonRoleSpymaster.disabled = false
   for (let i in players){
     // Create a li element for each player
     let li = document.createElement('li');
     li.innerText = players[i].nickname
-    if (players[i].role === 'spymaster') li.classList.add('spymaster')
-    else if (players[i].guessProposal !== null){
+    if (players[i].role === 'spymaster') {
+      li.classList.add('spymaster')
+      if (players[i].team === playerTeam) {
+        buttonRoleSpymaster.disabled = true
+      }
+    } else if (players[i].guessProposal !== null){
       let guessProposal = document.createElement('span')
       guessProposal.classList.add('guess-proposal')
       guessProposal.innerText = players[i].guessProposal
