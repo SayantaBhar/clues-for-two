@@ -613,6 +613,7 @@ function switchRole(socket, data){
   }
 
   currentPlayer.role = data.role; // Set the new role
+  currentPlayer.guessProposal = null;
   socket.emit('switchRoleResponse', {success:true, role:data.role}) // Alert client
   gameUpdate(room) // Update everyone in the room
 }
