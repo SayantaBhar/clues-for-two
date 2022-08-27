@@ -217,6 +217,7 @@ io.sockets.on('connection', function(socket){
     if (!PLAYER_LIST[socket.id]) return // Prevent Crash
     let player = PLAYER_LIST[socket.id];  // Get player who made request
     player.team = data.team               // Update their team
+    player.guessProposal = null;          // Reset their guess proposal
     if (!['red','blue'].includes(PLAYER_LIST[socket.id].team)) {
       player.role = 'guesser'
     }
