@@ -13,7 +13,7 @@
     "socketio-wildcard": "^2.0.0"
   },
   "engines": {
-    "node": "10.16.3"
+    "node": "18.x"
   },
   "devDependencies": {},
   "scripts": {
