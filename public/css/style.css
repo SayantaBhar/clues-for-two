@@ -429,6 +429,34 @@ fieldset:disabled :is(label, legend, select, textarea) { opacity: .6; }
   transform: translateX(-50%);
 }
 
+#new-clue {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 1rem;
+  border: 0;
+  background: none;
+  overflow: hidden;
+}
+#new-clue-card {
+  --scale: 2;
+  max-width: 100%;
+  padding: 1.5rem 3rem 2rem;
+  border: 4px solid #fff;
+  border-radius: 12px;
+  background-color: var(--deep);
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 8px 48px rgb(0 0 0 / .6);
+}
+#new-clue-title { font-size: 1.25rem; font-weight: 500; }
+#new-clue-text { font-size: clamp(2.5rem, 11vw, 6rem); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+#new-clue-text.long { font-size: clamp(1.75rem, 7vw, 3.5rem); }
+
 #connection {
   position: fixed;
   z-index: 3;
@@ -483,4 +511,5 @@ body:has(#connection:not([hidden])) dialog { max-height: calc(100dvh - 5rem); ma
   .tile .marks { bottom: .2rem; }
   #sidebar { margin-top: .75rem; }
   .lobby-card { padding: 1.5rem; }
+  #new-clue-card { padding: 1rem 1.5rem 1.25rem; }
 }

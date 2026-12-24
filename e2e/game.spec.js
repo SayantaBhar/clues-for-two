@@ -126,6 +126,8 @@ test('the whole team has to agree, and can see who it is waiting for', async ({ 
   await guesser.locator('.tile').nth(one).click()
   await expect(guesser.locator('#toast')).toHaveText('Wait for the clue.')
   await giveClue(spymaster)
+  // Or Playwright would scroll to look for a way around it.
+  for (const page of [guesser, second]) await expect(page.locator('#new-clue')).toBeHidden()
   await expect(detail).toContainText('Everyone has to pick the same card')
   const boardTop = async () => (await guesser.locator('#board').boundingBox()).y
   const top = await boardTop()
@@ -210,6 +212,78 @@ test('moving the mouse counts as being here, but is not reported all the time', 
   })
   await move()
   await expect.poll(() => reports.length).toBe(2)
+})
+
+test('a new clue is shown to everyone, and skipping it does not flip a card', async ({ browser }) => {
+  const { spymaster, otherSpymaster, guesser, errors } = await setUpGame({ browser })
+  const setHidden = (page, hidden) => page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+  await setHidden(otherSpymaster, true)
+
+  await giveClue(spymaster, 'ocean')
+  for (const page of [spymaster, guesser]) {
+    await expect(page.locator('#new-clue-text')).toHaveText('OCEAN 2')
+    await expect(page.locator('#new-clue')).toBeVisible()
+  }
+  const { x, y, width, height } = await guesser.locator('.tile').nth(12).boundingBox()
+  await guesser.mouse.click(x + width / 2, y + height / 2)
+  await expect(guesser.locator('#new-clue')).toBeHidden({ timeout: 500 })
+  await expect(spymaster.locator('#new-clue')).toBeHidden()
+  await expect(guesser.locator('.tile.flipped')).toHaveCount(0)
+
+  // Whoever was in another tab sees it when they come back.
+  await expect(otherSpymaster.locator('#turn-headline')).toHaveText('OCEAN 2')
+  await expect(otherSpymaster.locator('#new-clue')).toBeHidden()
+  await setHidden(otherSpymaster, false)
+  await expect(otherSpymaster.locator('#new-clue')).toBeVisible()
+  await expect(otherSpymaster.locator('#new-clue')).toBeHidden()
+
+  // It isn't new after a reload.
+  await guesser.reload()
+  await expect(guesser.locator('#turn-headline')).toHaveText('OCEAN 2')
+  await expect(guesser.locator('#new-clue')).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('everyone but the spymaster is notified of a clue, whichever team it is for', async ({ browser }) => {
+  const { spymaster, otherSpymaster, guesser } = await setUpGame({ browser })
+  const everyone = [spymaster, otherSpymaster, guesser]
+  for (const page of everyone) {
+    await page.evaluate(() => {
+      window.notifications = []
+      window.Notification = class {
+        static permission = 'granted'
+        static requestPermission = async () => 'granted'
+        constructor(title, { body }) { window.notifications.push(body) }
+      }
+    })
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByLabel(/Notify me/).check()
+    await page.getByRole('button', { name: 'Done' }).click()
+    await page.evaluate(() => { window.notifications = [] })
+  }
+  const notifications = page => page.evaluate(() => window.notifications.splice(0).map(text => text.replace(/for \w+:/, 'for a team:')))
+
+  await giveClue(spymaster, 'first')
+  await expect(guesser.locator('#turn-headline')).toHaveText('FIRST 2')
+  await expect(otherSpymaster.locator('#turn-headline')).toHaveText('FIRST 2')
+  expect(await notifications(guesser)).toEqual(['New clue for a team: FIRST 2'])
+  expect(await notifications(otherSpymaster)).toEqual(['New clue for a team: FIRST 2'])
+  expect(await notifications(spymaster)).toEqual([])
+
+  // The guesser misses the change of turns.
+  await guesser.context().setOffline(true)
+  await guesser.evaluate(() => window.webSockets.forEach(webSocket => webSocket.close()))
+  await spymaster.getByRole('button', { name: 'End turn' }).click()
+  await giveClue(otherSpymaster, 'second')
+  await expect(spymaster.locator('#turn-headline')).toHaveText('SECOND 2')
+  await guesser.context().setOffline(false)
+  await expect(guesser.locator('#turn-headline')).toHaveText('SECOND 2', { timeout: 15_000 })
+  expect(await notifications(guesser)).toEqual(['New clue for a team: SECOND 2'])
+  expect(await notifications(spymaster)).toEqual(['New clue for a team: SECOND 2'])
+  expect(await notifications(otherSpymaster)).toEqual(["It's your turn to give a clue."])
 })
 
 test('messages wait for each other instead of answering each other', async ({ page }) => {

@@ -45,6 +45,5 @@ function send(body) {
 }
 
 export function notify(body) {
-  const looking = !document.hidden && document.hasFocus()
-  if (!looking && wanted() && permitted()) send(body)
+  if (wanted() && permitted()) send(body)
 }

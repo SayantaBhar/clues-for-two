@@ -197,7 +197,7 @@
 
     <fieldset class="setting">
       <legend>On this device</legend>
-      <label><input type="checkbox" id="notifications"> Notify me about new clues when I'm in another tab or app</label>
+      <label><input type="checkbox" id="notifications"> Notify me about new clues</label>
       <p class="note" id="notifications-note" hidden></p>
     </fieldset>
   </dialog>
@@ -249,6 +249,12 @@
     </div>
   </dialog>
 
+  <div id="new-clue" popover="manual" aria-hidden="true" hidden>
+    <div id="new-clue-card" class="patterned">
+      <p id="new-clue-title"></p>
+      <p id="new-clue-text"></p>
+    </div>
+  </div>
   <div id="toast" role="status" popover="manual" hidden></div>
   <div id="announcer" class="visually-hidden" aria-live="polite"></div>
   <noscript>Clues For Two needs JavaScript.</noscript>

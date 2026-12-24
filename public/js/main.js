@@ -1,5 +1,6 @@
 import { $, announce, closeDialogs, setUpDialogs, showConnectionLost, showMessage, toast } from './ui.js'
 import { deviceStorage, tabStorage } from './storage.js'
+import { hideNewClue, showNewClue } from './new-clue.js'
 import { notify, setUpNotifications } from './notifications.js'
 import {
   buildBoard, clueText, describeTurn, forgetTextWidths, isMyTurnToClue, render, renderTimer, teamName,
@@ -156,6 +157,7 @@ function showLobby(error = '') {
   document.body.dataset.view = 'lobby'
   delete document.body.dataset.team
   document.body.classList.remove('your-move')
+  hideNewClue()
   if (wasPlaying) closeDialogs()
   showJoinError({ msg: error })
   const firstEmpty = [$('#nickname'), $('#room')].find(input => !input.value)
@@ -222,6 +224,7 @@ socket.on('gameState', next => {
   renderTimer(turnDeadline, next.room.timerSeconds)
   if (entering) $('#turn-headline').focus({ preventScroll: true })
   if (previous) announceChanges(next, previous)
+  else hideNewClue()
 })
 
 function announceChanges(next, previous) {
@@ -235,10 +238,17 @@ function announceChanges(next, previous) {
   if (results.length > 0) announce(results.join(' '))
 
   const { game } = next
+  // We may have missed a change of turns, if we lost the connection in between.
+  const sameTurn = previous.game.id === game.id && previous.game.turnNumber === game.turnNumber
+  const isNewClue = game.clue && !game.over && !(sameTurn && previous.game.clue)
+  const newClueTitle = `New clue for ${teamName(next, game.turn)}`
+  if (isNewClue) showNewClue({ team: game.turn, title: newClueTitle, text: clueText(game.clue) })
+  else if (!game.clue || game.over) hideNewClue()
+
   if (isMyTurnToClue(next) && !isMyTurnToClue(previous)) {
     notify("It's your turn to give a clue.")
-  } else if (game.clue && !previous.game.clue && !isMyTurnToClue(previous)) {
-    notify(`New clue for ${teamName(next, game.turn)}: ${clueText(game.clue)}`)
+  } else if (isNewClue && !(sameTurn && isMyTurnToClue(previous))) {
+    notify(`${newClueTitle}: ${clueText(game.clue)}`)
   } else if (game.over && !previous.game.over) {
     notify(`${headline} ${detail}`)
   }

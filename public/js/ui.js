@@ -29,12 +29,12 @@ function raise(notice) {
   notice.showPopover()
 }
 
-function hideNotice(notice) {
+export function hideNotice(notice) {
   notice.hidden = true
   if (notice.hidePopover && notice.matches(':popover-open')) notice.hidePopover()
 }
 
-function showNotice(notice) {
+export function showNotice(notice) {
   notice.hidden = false
   raise(notice)
 }
