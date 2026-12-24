@@ -22,8 +22,17 @@ npm run dev      # the same, restarting when the server code changes
 
 Or with Docker: `docker compose up --build`.
 
-Rooms are kept in memory, so restarting the server ends every game. It also
-means that you can only run one instance.
+Rooms are kept in memory, so restarting the server ends every game, unless you
+save them in Redis or Valkey by setting `REDIS_URL`. Either way, you can only run
+one instance.
+
+### On Render
+
+1. Create a Key Value instance in the same region as the web service.
+2. Add its internal URL to the web service's environment as `REDIS_URL`.
+
+The log then says "Connected to the store, games are saved". Players are
+disconnected for a few seconds during a deploy, and then continue their game.
 
 ## Settings
 
@@ -42,6 +51,7 @@ starts rooms with whole-team voting. If your group gives clues out loud, set
 | Environment variable   | Purpose                                                   |
 | ---------------------- | --------------------------------------------------------- |
 | `PORT`                 | Port to listen on (default 2000)                          |
+| `REDIS_URL`            | Redis or Valkey to save games in (optional)               |
 | `REQUIRE_HTTPS`        | `true` redirects HTTP to HTTPS, when behind a proxy       |
 | `cluesfortwo_settings` | Settings as JSON                                          |
 | `API_TOKEN`            | Heroku API token, only for the `doDailyRestart` setting   |
@@ -57,6 +67,8 @@ playing.
 | [`server/game.js`](server/game.js)         | The rules of one game                                     |
 | [`server/room.js`](server/room.js)         | Players, permissions, room settings and the timer         |
 | [`server/server.js`](server/server.js)     | HTTP, Socket.IO messages, sessions and idle players       |
+| [`server/keeper.js`](server/keeper.js)     | Saves games, and hands them over to a new server          |
+| [`server/store.js`](server/store.js)       | The connection to Redis or Valkey                         |
 | [`public/js/main.js`](public/js/main.js)   | Talks to the server and handles input                     |
 | [`public/js/render.js`](public/js/render.js) | Draws the page from the latest state                    |
 

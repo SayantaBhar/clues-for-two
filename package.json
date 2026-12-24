@@ -4,6 +4,7 @@
   "description": "Multiplayer word-guessing party game for the browser, based on Codenames",
   "main": "app.js",
   "dependencies": {
+    "@redis/client": "^6.4.0",
     "express": "^4.22.3",
     "socket.io": "^4.8.4"
   },

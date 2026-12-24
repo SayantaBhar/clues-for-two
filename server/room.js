@@ -7,6 +7,7 @@ const END_TURN = 'end'    // a guess proposal is a tile index or END_TURN
 const MIN_TIMER = 30
 const MAX_TIMER = 300
 const MAX_SEATS = 100
+const SAVE_FORMAT = 1      // increase it when older saved rooms can no longer be restored
 
 const ROOM_OPTIONS = {
   difficulty: ['normal', 'hard'],
@@ -519,6 +520,45 @@ class Room {
           : entry),
       },
     }
+  }
+
+  // Saving
+  ////////////////////////////////////////////////////////////////////////////
+
+  // For JSON.stringify. Contains every secret, so it must never reach a client.
+  toJSON() {
+    const { name, password, players, nextPlayerId, difficulty, mode, consensus, timerSeconds, timedTurn, score,
+      enabledPacks, customWords, usedWords, nextGameId, game, palette } = this
+    return {
+      format: SAVE_FORMAT,
+      name, password, players, nextPlayerId, difficulty, mode, consensus, timerSeconds, timedTurn, score,
+      enabledPacks, customWords, nextGameId, game,
+      usedWords: [...usedWords],
+      colors: { red: palette.red.name, blue: palette.blue.name },
+      timeLeft: this.turnEndsAt === null ? null : this.turnEndsAt - this.now(),
+    }
+  }
+
+  // Everyone starts out disconnected, and has the usual time to come back.
+  // Returns null if the room was saved by a version that is too different.
+  static restore({ format, usedWords, colors, timeLeft, game, ...saved }, settings, cardPacks, options) {
+    if (format !== SAVE_FORMAT) return null
+    const room = new Room(saved.name, saved.password, settings, cardPacks, options)
+    Object.assign(room, saved)
+    room.game = Game.restore(game)
+    room.game.enforceGuessLimit = settings.enforceGuessLimit
+    room.usedWords = new Set(usedWords)
+    room.enabledPacks = saved.enabledPacks.filter(pack => room.availablePacks.includes(pack))
+    TEAMS.forEach(team => {
+      room.palette[team] = settings[team + 'Palette'].find(({ name }) => name === colors[team]) || room.palette[team]
+    })
+    room.packsChanged()
+    room.turnEndsAt = timeLeft === null ? null : room.now() + timeLeft
+    room.players.forEach(player => {
+      player.disconnectedAt = null
+      room.disconnect(player)
+    })
+    return room
   }
 
   describeTeam(team) {

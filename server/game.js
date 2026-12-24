@@ -33,6 +33,11 @@ class Game {
     this.board = words.map((word, i) => ({ word, type: types[i], flipped: false, clues: [] }))
   }
 
+  // Picks up a game that was saved as JSON.
+  static restore(saved) {
+    return Object.assign(Object.create(Game.prototype), saved)
+  }
+
   remaining(team) {
     return this.board.filter(tile => tile.type === team && !tile.flipped).length
   }

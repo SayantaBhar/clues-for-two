@@ -5,6 +5,7 @@ const { Server } = require('socket.io')
 const { Room, ROOM_OPTIONS } = require('./room.js')
 const { loadCardPacks } = require('./words.js')
 const { BOARD_SIZE } = require('./game.js')
+const { createKeeper } = require('./keeper.js')
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public')
 const MAX_NICKNAME_LENGTH = 16
@@ -28,7 +29,8 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'self'",
 ].join('; ')
 
-function createServer(settings, { log = console.log } = {}) {
+// store is optional, see store.js. Without it, a restart ends every game.
+function createServer(settings, { log = console.log, store = null } = {}) {
   const cardPacks = loadCardPacks([...settings.cardPacks, ...settings.additionalCardPacks])
   const defaultWords = new Set(settings.defaultCardPacks.flatMap(name => cardPacks.get(name) || []))
   if (defaultWords.size < BOARD_SIZE) {
@@ -42,6 +44,7 @@ function createServer(settings, { log = console.log } = {}) {
 
   const rooms = new Map()     // lower case room name -> Room
   const sessions = new Map()  // player token -> { room, player, socket }, for everyone with a seat
+                              // socket is null for players who haven't returned since a restart
 
   const connectedPlayers = () => [...sessions.values()].filter(({ player }) => player.connected).length
   const logStats = message => log(`[R:${rooms.size} P:${connectedPlayers()}] ${message}`)
@@ -77,6 +80,7 @@ function createServer(settings, { log = console.log } = {}) {
   ////////////////////////////////////////////////////////////////////////////
 
   function sendState({ room, player, socket }) {
+    unsaved.add(room)
     if (player.connected) socket.emit('gameState', room.viewFor(player))
   }
 
@@ -92,7 +96,7 @@ function createServer(settings, { log = console.log } = {}) {
   // were still playing in another tab, this one takes over.
   function takeSeat(socket, session) {
     const previousSocket = session.socket
-    if (previousSocket !== socket && previousSocket.data.session === session) {
+    if (previousSocket && previousSocket !== socket && previousSocket.data.session === session) {
       previousSocket.data.session = null
       previousSocket.emit('replaced')
     }
@@ -125,15 +129,122 @@ function createServer(settings, { log = console.log } = {}) {
   function closeRoom(room) {
     rooms.delete(room.name.toLowerCase())
     room.players.forEach(player => sessions.delete(player.token))
+    unsaved.add(room)
     logStats(`CLOSED ${JSON.stringify(room.name)}`)
   }
 
   const isDeserted = room => room.players.every(player => !player.connected)
 
+  // Saving games
+  ////////////////////////////////////////////////////////////////////////////
+  // With a store, this server only hosts games once a player connects to it.
+  // Until then, another server may still be hosting them. See keeper.js.
+
+  const keeper = store && createKeeper(store)
+  const unsaved = new Set()       // rooms that changed or closed since they were last saved
+  let hosting = !keeper
+  let closing = false
+  let replaced = false            // a newer server took over
+  let handover = null             // the promise of a startHosting or stopHosting that is going on
+  let checking = false
+
+  // Resolves to whether this server is the host. Stray connections to a server
+  // that was replaced must not take the games away from the new one.
+  async function becomeHost() {
+    await handover
+    if (!hosting && !closing) await startHosting()
+    return hosting
+  }
+
+  function startHosting() {
+    handover ??= (async () => {
+      try {
+        const saved = await keeper.takeOver({ onlyIfFree: replaced })
+        if (!saved) return
+        saved.forEach(restoreRoom)
+        logStats('RESTORED SAVED ROOMS')
+      } catch (e) {
+        if (replaced) return
+        console.error('Starting without the saved games:', e.message)
+      }
+      hosting = true
+      replaced = false
+    })().finally(() => { handover = null })
+    return handover
+  }
+
+  function restoreRoom(saved) {
+    try {
+      const room = Room.restore(saved, settings, cardPacks)
+      if (!room) return
+      rooms.set(room.name.toLowerCase(), room)
+      room.players.forEach(player => sessions.set(player.token, { room, player, socket: null }))
+    } catch (e) {
+      console.error('Skipping a saved room that cannot be restored:', e)
+    }
+  }
+
+  async function saveRooms() {
+    for (const room of [...unsaved]) {
+      const key = room.name.toLowerCase()
+      unsaved.delete(room)
+      try {
+        if (rooms.has(key)) await keeper.saveRoom(key, rooms.get(key))
+        else await keeper.deleteRoom(key)
+      } catch (e) {
+        unsaved.add(room)
+        throw e
+      }
+    }
+  }
+
+  // Everyone is disconnected, and reconnects to the server that is next.
+  function stopHosting() {
+    hosting = false
+    handover ??= (async () => {
+      io.sockets.sockets.forEach(socket => {
+        socket.data.session = null
+        socket.conn.close()
+      })
+      try {
+        await saveRooms()
+        await keeper.release()
+      } catch (e) {
+        console.error('Could not save all games:', e.message)
+      }
+      httpServer.closeIdleConnections()   // so that browsers don't use them to reconnect
+      unsaved.clear()
+      rooms.clear()
+      sessions.clear()
+    })().finally(() => { handover = null })
+    return handover
+  }
+
+  async function keepSaving() {
+    if (!hosting || checking) return
+    checking = true
+    try {
+      const status = await keeper.check()
+      if (!hosting) return
+      if (status === 'replaced') {
+        replaced = true
+        return await stopHosting()
+      }
+      if (status === 'reset') rooms.forEach(room => unsaved.add(room))
+      await saveRooms()
+    } catch (e) {
+      // The store reports its own problems. Try again next time.
+    } finally {
+      checking = false
+    }
+  }
+
   // Messages from clients
   ////////////////////////////////////////////////////////////////////////////
 
   io.on('connection', socket => {
+    if (!hosting) becomeHost().then(isHost => { if (!isHost) socket.conn.close() })
+
     let allowance = MESSAGE_BURST
     let allowanceUpdatedAt = Date.now()
     function overLimit() {
@@ -148,10 +259,11 @@ function createServer(settings, { log = console.log } = {}) {
     // handler(data) returns the reply for the client. Clients can send
     // anything, so a handler that throws must not take the server down.
     function on(event, handler) {
-      socket.on(event, (...args) => {
+      socket.on(event, async (...args) => {
         const reply = typeof args.at(-1) === 'function' ? args.pop() : () => {}
         const data = args[0] && typeof args[0] === 'object' ? args[0] : {}
         if (overLimit()) return reply({ ok: false, msg: 'Too many requests, slow down a little.' })
+        if (!hosting && (!await becomeHost() || !socket.connected)) return
         try {
           reply(handler(data))
         } catch (e) {
@@ -316,14 +428,23 @@ function createServer(settings, { log = console.log } = {}) {
       }
     })
   }
-  const sweepInterval = setInterval(sweep, 1000)
+  const sweepInterval = setInterval(() => {
+    if (hosting) sweep()
+    if (keeper) keepSaving()
+  }, 1000)
 
   function announce(msg) {
     io.emit('serverMessage', { msg })
   }
 
-  function close() {
+  async function close() {
+    closing = true
     clearInterval(sweepInterval)
+    if (keeper) {
+      await handover
+      if (hosting) await stopHosting()
+      keeper.close()
+    }
     return new Promise(resolve => {
       io.close(resolve)
       // Otherwise an idle connection could keep the server from ever closing.

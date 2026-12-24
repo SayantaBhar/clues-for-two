@@ -1,6 +1,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { setUpRoom, words } = require('./helpers.js')
+const { cardPacks, setUpRoom, settings, words } = require('./helpers.js')
+const { Room } = require('../server/room.js')
 
 const hiddenTypes = view => view.game.board.filter(tile => !tile.flipped).map(tile => tile.type)
 const nobodySeesTypes = new Set([null])
@@ -493,4 +494,43 @@ test('teams cannot share a color', () => {
   assert.match(room.setColor(guesser, 'blue', 'red'), /already using/)
   assert.equal(room.setColor(guesser, 'blue', 'green'), true)
   assert.equal(room.setColor(guesser, 'red', 'nope'), false)
+})
+
+// Saving
+////////////////////////////////////////////////////////////////////////////
+
+test('a saved room continues exactly where it was', () => {
+  const { room, clock, active, find, click, giveClue, spymaster, guesser, guesser2, observer } = setUpRoom({ consensus: 'consensus' })
+  room.setMode(guesser, 'timed')
+  room.setColor(guesser, 'red', 'purple')
+  room.setCustomWords(guesser, 'cat, dog')
+  room.togglePack(guesser, 'Custom')
+  click(spymaster, find(active))
+  giveClue('2')
+  click(guesser, find(active))
+  click(guesser2, find(active))
+  clock.time += 20_000
+
+  const saved = JSON.stringify(room)
+  const before = [spymaster, guesser, observer].map(player => room.viewFor(player))
+  clock.time += 3_600_000
+  const restored = Room.restore(JSON.parse(saved), room.settings, cardPacks, { now: () => clock.time })
+
+  assert.ok(restored.players.every(player => !player.connected && !player.away))
+  restored.players.forEach(player => restored.comeBack(player))
+  const after = [spymaster, guesser, observer].map(({ token }) =>
+    restored.viewFor(restored.players.find(player => player.token === token)))
+  assert.deepEqual(after, before, 'including the time left')
+
+  assert.equal(restored.newGame(restored.players[1], restored.game.id), true)
+  assert.equal(restored.game.id, room.game.id + 1)
+})
+
+test('a saved room copes with changed settings, and a different format is refused', () => {
+  const { room } = setUpRoom()
+  const saved = { ...JSON.parse(JSON.stringify(room)), enabledPacks: ['Test', 'Gone'], colors: { red: 'gone', blue: 'green' } }
+  const restored = Room.restore(saved, settings, cardPacks)
+  assert.deepEqual(restored.enabledPacks, ['Test'])
+  assert.deepEqual([restored.palette.red.name, restored.palette.blue.name], ['red', 'green'])
+  assert.equal(Room.restore({ ...saved, format: 0 }, settings, cardPacks), null)
 })

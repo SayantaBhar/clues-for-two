@@ -12,6 +12,11 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      valkey:
+        image: valkey/valkey:8
+        ports: ['6379:6379']
+        options: --health-cmd "valkey-cli ping" --health-interval 2s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +25,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+        env:
+          TEST_REDIS_URL: redis://localhost:6379
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4

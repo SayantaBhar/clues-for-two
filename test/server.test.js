@@ -4,11 +4,12 @@ const net = require('node:net')
 const { io } = require('socket.io-client')
 const defaults = require('../settings.js')
 const { createServer } = require('../server/server.js')
+const { createFakeStore } = require('./helpers.js')
 
 let server, url, clients
 
-async function start(overrides = {}) {
-  server = createServer({ ...defaults, ...overrides }, { log() {} })
+async function start(overrides = {}, store = null) {
+  server = createServer({ ...defaults, ...overrides }, { log() {}, store })
   await new Promise(resolve => server.httpServer.listen(0, resolve))
   url = `http://localhost:${server.httpServer.address().port}`
 }
@@ -294,4 +295,106 @@ test('http redirects to https when required', async () => {
 test('unusable settings are reported at startup', () => {
   assert.throws(() => createServer({ ...defaults, consensus: 'all' }), /consensus setting must be one of: single, consensus/)
   assert.throws(() => createServer({ ...defaults, defaultCardPacks: ['Nope'] }), /defaultCardPacks/)
+})
+
+// Saving games
+////////////////////////////////////////////////////////////////////////////
+
+const savedRoom = store => JSON.parse(store.values.get('clues-for-two:room:den') ?? 'null')
+
+async function startSaving(store = createFakeStore()) {
+  await server.close()
+  await start({}, store)
+  return store
+}
+
+// Ann is the spymaster of a room that has been saved.
+async function playSaved(store) {
+  const ann = await connect()
+  await ann.send_('createRoom', credentials('Ann'))
+  await ann.send_('becomeSpymaster')
+  await until(() => savedRoom(store)?.players[0].role === 'spymaster')
+  return ann
+}
+
+async function assertAnnIsBack(token, words) {
+  const again = await connect()
+  assert.equal((await again.send_('resume', { token })).ok, true)
+  await until(() => again.state)
+  assert.equal(again.state.you.role, 'spymaster')
+  assert.deepEqual(again.state.game.board.map(tile => tile.word), words)
+  return again
+}
+const boardWords = client => client.state.game.board.map(tile => tile.word)
+
+test('games survive a restart', async () => {
+  const store = await startSaving()
+  const ann = await playSaved(store)
+  await ann.send_('customWords', { text: 'last-second change' })
+  await startSaving(store)
+  assert.deepEqual(savedRoom(store).customWords, ['LAST-SECOND CHANGE'], 'closing saves everything')
+  const again = await assertAnnIsBack(ann.token, boardWords(ann))
+  await until(() => again.words?.[0] === 'LAST-SECOND CHANGE')
+})
+
+test('during a deploy, the new server takes over once a player connects to it', async () => {
+  const store = await startSaving()
+  const ann = await playSaved(store)
+  const old = server
+  try {
+    const disconnected = new Promise(resolve => ann.on('disconnect', resolve))
+    await start({}, store)
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    assert.equal(ann.connected, true, 'the old server keeps going until then')
+    await ann.send_('customWords', { text: 'late' })
+
+    const again = await assertAnnIsBack(ann.token, boardWords(ann))
+    assert.notEqual(await disconnected, 'io server disconnect', 'or browsers would not reconnect by themselves')
+    await until(() => again.words?.[0] === 'LATE')
+
+    // The old server leaves the game alone from now on, even if someone gets there.
+    const newUrl = url
+    url = `http://localhost:${old.httpServer.address().port}`
+    const stray = await connect()
+    await new Promise(resolve => stray.on('disconnect', resolve))
+    url = newUrl
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    assert.equal(again.connected, true)
+    await again.send_('customWords', { text: 'newest' })
+    await until(() => savedRoom(store).customWords[0] === 'NEWEST')
+  } finally {
+    await old.close()
+  }
+  assert.equal(savedRoom(store).customWords[0], 'NEWEST')
+})
+
+test('closed rooms are not saved any longer', async () => {
+  const store = await startSaving()
+  const ann = await playSaved(store)
+  await ann.send_('leaveRoom')
+  await until(() => savedRoom(store) === null)
+})
+
+test('games go on while the store is down, and are saved again afterwards', async t => {
+  t.mock.method(console, 'error', () => {})
+  const store = createFakeStore()
+  store.broken = true
+  await startSaving(store)
+  const ann = await connect()
+  assert.equal((await ann.send_('createRoom', credentials('Ann'))).ok, true)
+  store.broken = false
+  await until(() => savedRoom(store))
+  store.values.clear()    // it restarted, and lost everything
+  await until(() => savedRoom(store))
+})
+
+test('a saved room that is damaged does not affect the others', async t => {
+  t.mock.method(console, 'error', () => {})
+  const store = await startSaving()
+  const ann = await playSaved(store)
+  await server.close()
+  store.values.set('clues-for-two:room:bad', '{oops')
+  store.values.set('clues-for-two:room:worse', '{"format":1}')
+  await start({}, store)
+  await assertAnnIsBack(ann.token, boardWords(ann))
 })

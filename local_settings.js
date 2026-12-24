@@ -1,5 +1,6 @@
 var config = module.exports = {
   timeout: 3600, // one hour AFK timeout
+  emptyRoomGrace: 3600, // keep the room for an hour if everyone locks their phone
   consensus: "consensus",
   redPalette: [
     {name: "red", deep: "#B32728", light: "rgb(236, 170, 170)"},

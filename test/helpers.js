@@ -38,4 +38,23 @@ function setUpRoom(overrides = {}) {
   return { room, clock, active, waiting, find, click, endTurn, giveClue, ...players }
 }
 
-module.exports = { setUpRoom, settings, cardPacks, words }
+// Behaves like server/store.js, but in this process. Share one between servers.
+function createFakeStore() {
+  const values = new Map()
+  const store = {
+    values,
+    broken: false,
+    connect: async () => store.check(),
+    check() { if (store.broken) throw new Error('The store is broken') },
+    get: async key => { store.check(); return values.get(key) ?? null },
+    set: async (key, value) => { store.check(); values.set(key, value) },
+    setIfMissing: async (key, value) => { store.check(); if (!values.has(key)) values.set(key, value) },
+    extend: async () => store.check(),
+    delete: async key => { store.check(); values.delete(key) },
+    keys: async prefix => { store.check(); return [...values.keys()].filter(key => key.startsWith(prefix)) },
+    close() {},
+  }
+  return store
+}
+
+module.exports = { createFakeStore, setUpRoom, settings, cardPacks, words }
