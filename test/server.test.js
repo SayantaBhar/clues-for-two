@@ -297,6 +297,97 @@ test('unusable settings are reported at startup', () => {
   assert.throws(() => createServer({ ...defaults, defaultCardPacks: ['Nope'] }), /defaultCardPacks/)
 })
 
+// Admin page
+////////////////////////////////////////////////////////////////////////////
+
+const adminPassword = 'correct horse battery'
+const asAdmin = (path, { password = adminPassword, headers = {}, ...options } = {}) => fetch(`${url}/admin${path}`, {
+  redirect: 'manual', ...options, headers: { authorization: `Basic ${btoa(`me:${password}`)}`, ...headers },
+})
+const closeAsAdmin = room => asAdmin('/close', {
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ room }),
+})
+
+async function startWithAdmin(store) {
+  await server.close()
+  await start({ adminPassword }, store)
+}
+
+test('there is no admin page without a long password', async t => {
+  assert.equal((await asAdmin('/rooms')).status, 404)
+  await server.close()
+  const errors = t.mock.method(console, 'error', () => {})
+  await start({ adminPassword: 'short' })
+  assert.equal((await asAdmin('/rooms', { password: 'short' })).status, 404)
+  assert.match(errors.mock.calls[0].arguments[0], /at least 12/)
+})
+
+test('every part of the admin page needs the password, and guessing it is slow', async () => {
+  await startWithAdmin()
+  for (const path of ['', '/', '/admin.js', '/rooms', '/close']) {
+    assert.equal((await fetch(`${url}/admin${path}`, { redirect: 'manual' })).status, 401, path)
+  }
+  assert.equal((await fetch(`${url}/admin/close`, { method: 'POST' })).status, 401)
+  assert.equal((await asAdmin('/')).status, 200)
+  assert.equal((await asAdmin('')).headers.get('location'), 'admin/')
+  for (let i = 0; i < 10; i++) assert.equal((await asAdmin('/rooms', { password: `guess ${i}` })).status, 401)
+  assert.equal((await asAdmin('/rooms')).status, 429)
+})
+
+test('the admin sees who is playing, but no secrets', async () => {
+  await startWithAdmin()
+  const ann = await connect()
+  await ann.send_('createRoom', credentials('Ann', { password: 'hunter2', browserId: 'browser-of-ann' }))
+  await ann.send_('becomeSpymaster')
+  await until(() => ann.state.you.role === 'spymaster')
+  const text = await (await asAdmin('/rooms')).text()
+  const { rooms, saving } = JSON.parse(text)
+  assert.equal(saving, 'off')
+  assert.equal(rooms.length, 1)
+  assert.equal(rooms[0].name, 'Den')
+  assert.equal(rooms[0].hasPassword, true)
+  assert.deepEqual(rooms[0].players, [{ nickname: 'Ann', team: 'red', role: 'spymaster', connected: true, lastActive: 0 }])
+  for (const secret of ['hunter2', 'browser-of-ann', ann.token, ...boardWords(ann).map(word => `"${word}"`)]) {
+    assert.ok(!text.includes(secret), secret)
+  }
+})
+
+test('the admin can close a room, for good', async () => {
+  const store = createFakeStore()
+  await startWithAdmin(store)
+  const ann = await playSaved(store)
+  const closed = new Promise(resolve => ann.on('roomClosed', resolve))
+  const fromAnotherSite = await asAdmin('/close', {
+    method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ room: 'Den' }),
+  })
+  assert.equal(fromAnotherSite.status, 400)
+  assert.equal(await status(), '{"players":1,"rooms":1}')
+
+  assert.deepEqual(await (await closeAsAdmin('Den')).json(), { ok: true })
+  await closed
+  assert.equal((await ann.send_('active')).ok, false)
+  assert.equal((await ann.send_('resume', { token: ann.token })).ok, false)
+  await until(() => savedRoom(store) === null)
+  assert.deepEqual(await (await closeAsAdmin('Den')).json(), { ok: false })
+  assert.equal((await ann.send_('createRoom', credentials('Ann'))).ok, true)
+})
+
+test('the admin sees saved rooms before any player is back', async () => {
+  const store = createFakeStore()
+  await startWithAdmin(store)
+  await playSaved(store)
+  await startWithAdmin(store)
+  const { rooms, saving } = await (await asAdmin('/rooms')).json()
+  assert.equal(saving, 'ok')
+  assert.deepEqual(rooms.map(room => [room.name, room.players[0].connected]), [['Den', false]])
+  store.broken = true
+  for (let i = 0; i < 30 && (await (await asAdmin('/rooms')).json()).saving !== 'failing'; i++) {
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  assert.equal((await (await asAdmin('/rooms')).json()).saving, 'failing')
+  store.broken = false
+})
+
 // Saving games
 ////////////////////////////////////////////////////////////////////////////
 

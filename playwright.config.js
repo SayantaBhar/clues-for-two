@@ -10,6 +10,6 @@ module.exports = defineConfig({
     command: 'node app.js',
     url: `http://localhost:${port}/status`,
     // Otherwise with the settings in the repository, which are what people play with.
-    env: { PORT: String(port) },
+    env: { PORT: String(port), ADMIN_PASSWORD: 'only for the tests' },
   },
 })

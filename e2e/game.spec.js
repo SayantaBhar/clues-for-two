@@ -441,3 +441,31 @@ for (const [device, viewport] of Object.entries({ phone: { width: 360, height: 7
     await check(guesser)
   })
 }
+
+for (const [device, viewport] of Object.entries({ phone: { width: 360, height: 740 }, laptop: { width: 1280, height: 720 } })) {
+  test(`the admin can see and close a room on a ${device}`, async ({ browser }) => {
+    const { guesser, errors } = await setUpGame({ browser }, { nicknames: ['Ann', 'Bob', '<b>Cleo</b>'] })
+    const context = await browser.newContext({ viewport, httpCredentials: { username: 'admin', password: 'only for the tests' } })
+    const admin = await context.newPage()
+    admin.on('pageerror', e => errors.push(e.message))
+    await admin.goto('/admin')
+    const name = await guesser.locator('#room-name').textContent()
+    const room = admin.locator('.room', { hasText: name })
+    await expect(room).toContainText('3 of 3 connected')
+    await expect(room).toContainText('<b>Cleo</b>')
+    const { violations } = await new AxeBuilder({ page: admin }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+    expect(violations.map(({ id, nodes }) => [id, nodes.map(node => node.html)])).toEqual([])
+    expect(await admin.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
+
+    admin.once('dialog', dialog => dialog.dismiss())
+    await room.getByRole('button').click()
+    await expect(room).toBeVisible()
+    admin.once('dialog', dialog => dialog.accept())
+    await room.getByRole('button').click()
+    await expect(room).toHaveCount(0)
+    await expect(guesser.locator('#message-text')).toContainText('This room was closed')
+    await guesser.getByRole('button', { name: 'OK' }).click()
+    await expect(guesser.getByRole('button', { name: 'Create room' })).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}

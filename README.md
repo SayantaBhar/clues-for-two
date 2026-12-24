@@ -52,9 +52,13 @@ starts rooms with whole-team voting. If your group gives clues out loud, set
 | ---------------------- | --------------------------------------------------------- |
 | `PORT`                 | Port to listen on (default 2000)                          |
 | `REDIS_URL`            | Redis or Valkey to save games in (optional)               |
+| `ADMIN_PASSWORD`       | Turns on the admin page, at least 12 characters (optional) |
 | `REQUIRE_HTTPS`        | `true` redirects HTTP to HTTPS, when behind a proxy       |
 | `cluesfortwo_settings` | Settings as JSON                                          |
 | `API_TOKEN`            | Heroku API token, only for the `doDailyRestart` setting   |
+
+The admin page is at `/admin`. It lists the rooms and who is in them, and can
+close a room. It never shows passwords or cards. Any user name works.
 
 To host the game in a subdirectory, see [`nginx-example`](nginx-example).
 [`redeploy.sh`](redeploy.sh) updates a Docker deployment, but only when nobody is
@@ -69,6 +73,7 @@ playing.
 | [`server/server.js`](server/server.js)     | HTTP, Socket.IO messages, sessions and idle players       |
 | [`server/keeper.js`](server/keeper.js)     | Saves games, and hands them over to a new server          |
 | [`server/store.js`](server/store.js)       | The connection to Redis or Valkey                         |
+| [`server/admin.js`](server/admin.js)       | The admin page, together with [`admin/`](admin)           |
 | [`public/js/main.js`](public/js/main.js)   | Talks to the server and handles input                     |
 | [`public/js/render.js`](public/js/render.js) | Draws the page from the latest state                    |
 

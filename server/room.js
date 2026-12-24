@@ -522,6 +522,21 @@ class Room {
     }
   }
 
+  // For the admin page. Leaves out the password and everything about the cards,
+  // because the admin may be playing too.
+  describeForAdmin() {
+    const secondsSince = time => Math.max(0, Math.round((this.now() - time) / 1000))
+    const teamName = team => TEAMS.includes(team) ? this.describeTeam(team).name : 'watching'
+    return {
+      name: this.name,
+      hasPassword: this.password !== '',
+      turn: this.game.over ? null : teamName(this.game.turn),
+      lastActive: secondsSince(Math.max(...this.players.map(player => player.lastActiveAt))),
+      players: this.present.map(({ nickname, team, role, connected, lastActiveAt }) =>
+        ({ nickname, team: teamName(team), role, connected, lastActive: secondsSince(lastActiveAt) })),
+    }
+  }
+
   // Saving
   ////////////////////////////////////////////////////////////////////////////
 

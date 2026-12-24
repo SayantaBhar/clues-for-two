@@ -13,6 +13,7 @@ function loadSettings(env = process.env, localSettingsFile = LOCAL_SETTINGS) {
   if (env.PORT) settings.port = env.PORT
   if (env.REQUIRE_HTTPS === 'true') settings.requireHttps = true
   if (env.REDIS_URL) settings.redisUrl = env.REDIS_URL
+  if (env.ADMIN_PASSWORD) settings.adminPassword = env.ADMIN_PASSWORD
 
   return settings
 }

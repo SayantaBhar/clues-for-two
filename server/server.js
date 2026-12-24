@@ -6,6 +6,7 @@ const { Room, ROOM_OPTIONS } = require('./room.js')
 const { loadCardPacks } = require('./words.js')
 const { BOARD_SIZE } = require('./game.js')
 const { createKeeper } = require('./keeper.js')
+const { createAdmin } = require('./admin.js')
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public')
 const MAX_NICKNAME_LENGTH = 16
@@ -72,6 +73,29 @@ function createServer(settings, { log = console.log, store = null } = {}) {
   app.get('/status', (req, res) => {
     res.send({ players: connectedPlayers(), rooms: rooms.size })
   })
+
+  const admin = createAdmin(settings.adminPassword, {
+    async getStatus() {
+      if (!hosting && !await becomeHost()) return null
+      return {
+        rooms: [...rooms.values()].map(room => room.describeForAdmin()),
+        saving: !keeper ? 'off' : savingFailed ? 'failing' : 'ok',
+        uptime: Math.round(process.uptime()),
+      }
+    },
+    closeRoom(name) {
+      const room = rooms.get(name.toLowerCase())
+      if (!room) return false
+      room.players.map(player => sessions.get(player.token)).forEach(session => {
+        if (session?.socket?.data.session !== session) return
+        session.socket.data.session = null
+        session.socket.emit('roomClosed')
+      })
+      closeRoom(room)
+      return true
+    },
+  })
+  if (admin) app.use('/admin', admin)
 
   const httpServer = http.createServer(app)
   const io = new Server(httpServer, { maxHttpBufferSize: MAX_MESSAGE_BYTES })
@@ -147,6 +171,7 @@ function createServer(settings, { log = console.log, store = null } = {}) {
   let replaced = false            // a newer server took over
   let handover = null             // the promise of a startHosting or stopHosting that is going on
   let checking = false
+  let savingFailed = false
 
   // Resolves to whether this server is the host. Stray connections to a server
   // that was replaced must not take the games away from the new one.
@@ -232,8 +257,10 @@ function createServer(settings, { log = console.log, store = null } = {}) {
       }
       if (status === 'reset') rooms.forEach(room => unsaved.add(room))
       await saveRooms()
+      savingFailed = false
     } catch (e) {
       // The store reports its own problems. Try again next time.
+      savingFailed = true
     } finally {
       checking = false
     }

@@ -2,6 +2,7 @@ module.exports = {
   port: 2000,
   requireHttps: false,
   redisUrl: null, // Redis or Valkey to save games in, so that they survive a restart
+  adminPassword: null, // for the page at /admin; keep it out of this file, set ADMIN_PASSWORD instead
 
   timeout: 2100, // # of seconds until kicked for afk (35min)
   reconnectGrace: 120, // # of seconds a disconnected player is still shown in the room

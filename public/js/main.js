@@ -275,11 +275,13 @@ for (const event of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
   }, { passive: true })
 }
 
-socket.on('afkKicked', () => {
+function removed(reason) {
   saveSession(null)
   showLobby()
-  showMessage('You were removed from the room because you were away.')
-})
+  showMessage(reason)
+}
+socket.on('afkKicked', () => removed('You were removed from the room because you were away.'))
+socket.on('roomClosed', () => removed('This room was closed by the person who runs the site.'))
 
 // Playing
 ////////////////////////////////////////////////////////////////////////////
