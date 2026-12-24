@@ -1,0 +1,9 @@
+.git
+.github
+.idea
+.env
+node_modules
+e2e
+test
+test-results
+playwright-report

@@ -1,21 +1,26 @@
-var config = module.exports = {
+module.exports = {
   port: 2000,
   requireHttps: false,
+  redisUrl: null, // Redis or Valkey to save games in, so that they survive a restart
+  adminPassword: null, // for the page at /admin; keep it out of this file, set ADMIN_PASSWORD instead
 
   timeout: 2100, // # of seconds until kicked for afk (35min)
+  reconnectGrace: 120, // # of seconds a disconnected player is still shown in the room
+  emptyRoomGrace: 600, // # of seconds a room is kept once everyone has lost their connection
   minGuessDelay: 1000, // minimum # of milliseconds between guesses
   enableTrolling: true, // allow non-active team to make guess proposals
+  requireClue: true, // no guessing before the clue; set to false if you give clues out loud
+  enforceGuessLimit: true, // end the turn after one more guess than the clue's number
 
   // Daily Server Restart time
   // UTC 01:30:00 = 7AM IST
   doDailyRestart: false,
+  herokuApp: "clues-for-two",
   restartHour: 1,
   restartMinute: 30,
-  restartSecond: 5,
   // restart warning time
   restartWarningHour: 1,
   restartWarningMinute: 20,
-  restartWarningSecond: 2,
 
   // Default room settings
   difficulty: "normal",

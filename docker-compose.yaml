@@ -1,8 +1,8 @@
-version: "2"
 services:
   clues-for-two:
-    build: . 
+    build: .
+    restart: unless-stopped
     ports:
       - "2000:2000"
-    environment: 
+    environment:
       - REQUIRE_HTTPS=false

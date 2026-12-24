@@ -1,25 +1,28 @@
 {
   "name": "clues-for-two",
   "version": "1.0.0",
-  "description": "",
+  "description": "Multiplayer word-guessing party game for the browser, based on Codenames",
   "main": "app.js",
   "dependencies": {
-    "express": "^4.17.1",
-    "fs": "0.0.1-security",
-    "heroku-client": "^3.1.0",
-    "readfile": "^1.0.1",
-    "request": "^2.88.2",
-    "socket.io": "^2.3.0",
-    "socketio-wildcard": "^2.0.0"
+    "@redis/client": "^6.4.0",
+    "express": "^4.22.3",
+    "socket.io": "^4.8.4"
   },
   "engines": {
-    "node": "18.x"
+    "node": "24.x"
   },
-  "devDependencies": {},
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node app.js"
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "test": "node --test --test-timeout=30000 test/*.test.js",
+    "test:e2e": "playwright test"
   },
   "author": "Joe Marchesi",
-  "license": "ISC"
+  "license": "ISC",
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "socket.io-client": "^4.8.4"
+  },
+  "private": true
 }

@@ -1,0 +1,12 @@
+#admin { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+#admin h1 { margin-bottom: .5rem; font-size: 1.75rem; }
+#summary { font-size: 1.125rem; }
+#problem:not(:empty) { margin-top: 1rem; padding: .5rem 1rem; border-radius: 6px; background: var(--focus); color: var(--ink); font-weight: 500; }
+#rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-top: 1.5rem; }
+
+.room { display: flex; flex-direction: column; gap: .75rem; padding: 1rem; border-radius: 8px; background: var(--raised); }
+.room h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
+.room .players { flex: 1; }
+.room .players li { padding: .3rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.room strong { font-weight: 600; }
+.room .button { align-self: start; }
