@@ -5,3 +5,5 @@ local_settings.js
 .env
 .idea
 *.iml
+/test-results
+/playwright-report

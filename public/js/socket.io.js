@@ -1,1 +1,0 @@
-../../external/socket.io.js

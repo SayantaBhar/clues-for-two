@@ -1,233 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <title>Clues For Two</title>
-  <!--meta-->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta charset="UTF-8">
+  <title>Clues For Two</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Clues For Two: a word-guessing party game for two teams, played in the browser">
+  <meta name="theme-color" content="#323032">
   <meta property="og:type" content="website">
-  <!--title-->
   <meta property="og:title" content="Clues For Two">
-  <!--page description-->
-  <meta name="description" content="Clues For Two - browser-based team versus word game">
-  <!--Javascript-->
-  <script src='js/socket.io.js'></script>
-  <!-- CSS -->
-  <link rel="stylesheet" type="text/css" href="css/style.css">
-  <link rel="stylesheet" type="text/css" href="css/game.css">
-  <link href="css/google-fonts/Changa_300.css" rel="stylesheet">
+  <meta property="og:description" content="A word-guessing party game for two teams. Join the room and pick a side.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/google-fonts/changa.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="socket.io/socket.io.js" defer></script>
+  <script src="js/main.js" type="module"></script>
 </head>
 
-<body>
-  <span id='server-stats' style='display: none'></span>
-  <a id = 'disconnect' href = 'javascript:'>Disconnect (for testing).</a>
-  <div id = 'disconnected'>
-    You have lost connection with the server.
-    <a id = 'reconnect' href = 'javascript:'>Try to reconnect.</a>
-    (Trying again in <span id = 'reconnect-timer'>(never)</span> seconds.)
+<body data-view="loading">
+  <div id="connection" role="alert" popover="manual" hidden>
+    <span>Connection lost. Reconnecting… <span id="connection-hint" hidden>If this keeps happening, reload the page.</span></span>
+    <button id="reconnect" class="button small">Try now</button>
   </div>
-  <button id='about-button'class='above'>About</button>
-  <div id = 'about-window' style="display:none"class='above'>
-    <div>
-      <h2>Clues For Two based on Joooop's Codenames.plus</h2>
-      <p style="text-align: center;">
-        Based on the <a href="https://czechgames.com/en/codenames/">Codenames</a> board game
-        designed by Vlaada Chvátil and published by Czech Games Edition
-      </p>
-      <a target='_blank' href="https://twitter.com/J0ooop">Follow @j0ooop on Twitter</a>
-      <a target='_blank' href="https://joemar.me">Visit Joooop's Site: joemar.me</a>
-      <br>
-      <p style="text-align: center;">
-        <h3>Other code contributors</h3>
-        <a target='_blank' href="https://aweirdimagination.net/~perelman/">Daniel Perelman</a>
-        <a target='_blank' href="https://github.com/SayantaBhar">Sayanta Bhar</a>
-      </p>
-      <br>
-      <a target='_blank' href='https://github.com/dperelman/clues-for-two/tree/master'>View Source Code</a>
-      <br>
-    </div>
-    <h3>How To Play</h3>
-    <ul>
-      <li><i><b>TLDR;</b> In Clues For Two, two teams compete to see who can make contact with all of their agents first. Spymasters give one-word clues that can point to multiple words on the board. The spymaster also gives a number that corresponds to the number of words that clue applies to (Example: "Animal 3"). Their teammates try to guess words of the right color while avoiding those that belong to the opposing team. You are allowed to guess n + 1 times where n is the number the spymaster gives. Everyone wants to avoid the assassin. <span style='font-size: 10px'>No laming.</span></i></li>
-      <br>
-      <li>Clues For Two is a game of guessing which code names (words) in a set are related to a hint-word given by another player.</li>
-      <li>Players split into two teams: red and blue. One player of each team is selected as the team's spymaster; the others are field operatives (Guessers).</li>
-      <li>Twenty-five code name cards, each bearing a word, are laid out in a 5×5 rectangular grid, in random order. A number of these words represent red agents, a number represent blue agents, one represents an assassin, and the others represent innocent bystanders.</li>
-      <li>The teams' spymasters are shown the 5×5 grid of 25 words with various colors, each corresponding to one of the code name cards on the table. Teams take turns. On each turn, the appropriate spymaster gives a verbal hint about the words on the respective cards. <b>Each hint may only consist of one single word and a number.</b> The spymaster gives a hint that is related to as many of the words on his/her own agents' cards as possible, but not to any others – lest they accidentally lead their team to choose a card representing an innocent bystander, a friendly agent, or the assassin. </li>
-      <li>The hint's word can be chosen freely, <b>as long as it is not (and does not contain) any of the words on the code name cards still showing at that time.</b> Code name cards are covered as guesses are made. </li>
-      <li>The hint's number tells the field operatives how many words in the grid are related to the word of the clue. <b>It also determines the maximum number of guesses the field operatives may make on that turn, which is the hint's number plus one.</b> Field operatives must make at least one guess per turn, risking a wrong guess and its consequences. They may also end their turn voluntarily at any point thereafter. </li>
-      <li>After a spymaster gives the hint with its word and number, their field operatives make guesses about which code name cards bear words related to the hint and point them out, one at a time. When a code name card is pointed out, the card reveals its color – blue agent, red agent, tan bystander, or the black assassin. If the assassin is pointed out, the game ends immediately, with the team who identified him losing. If an agent of the other team is pointed out, the turn ends immediately, and that other team is also one agent closer to winning. If an innocent bystander is pointed out, the turn simply ends. </li>
-      <li>The game ends when all of one team's agents are identified (winning the game for that team), or when one team has identified the assassin (losing the game). </li>
-    </ul>
-  </div>
-  <div id='afk-window' class='above'>
-    <h3>Are you still here?</h3>
-    <button id='not-afk'>Yes</button>
-  </div>
-  <div id='server-message' class='above'>
-    <h3 id='message'></h3>
-    <button id='server-message-okay'>Okay</button>
-  </div>
-  <div id="overlay"> </div>
-  <div id="join-game">
-    <h1>Clues For Two</h1>
-    <form id='join-form'>
-      <input type="submit" style="display:none;" />
-      <div class='join-input'>
-        <label for='join-nickname'>Nickname: </label>
-        <input id='join-nickname' type='text' maxlength="10" autocomplete="off">
-      </div>
-      <div class='join-input'>
-        <label for='join-room'>Room: </label>
-        <input id='join-room' type='text' maxlength="10" autocomplete="off">
-      </div>
-      <div class='join-input'>
-        <label for='join-password'>Password: </label>
-        <input id='join-password' type='password' maxlength="20">
-      </div>
-    </form>
-    <p id='error-message'> </p>
-    <button id='join-enter'>Enter Room</button>
-    <button id='join-create'>Create Room</button>
-  </div>
-  <div id="game" style="display:none">
-    <button id="leave-room">Leave Room</button>
-    <div id="player-name"></div>
-    <div id='title'>
-        <h1>Clues For Two</h1>
-    </div>
-    <div id="content">
-      <div id="left">
-          <div id="players">
-            <h2>Room Board</h2>
-            <div id='panel'>
-              <button id='reset-scoreboard' title='Reset Scoreboard'>Reset Scoreboard</button>
-              <div id='overall-score-red'></div>
-              <div id='overall-score-blue'></div>
-              <button id='become-spymaster' class='become-spymaster' title='To switch from Spymaster to Guesser, start a new game.'>Become Spymaster</button>
-              <button id='join-red' class='join-team'>Join Red</button>
-              <button id='join-blue' class='join-team'>Join Blue</button>
-              <ul id="red-team"></ul>
-              <ul id="blue-team"></ul>
-              <ul id="undefined-list"></ul>
-              <div id="color-scheme-red">
-              </div>
-              <div id="color-scheme-blue">
-              </div>
-              <button id='randomize-teams'>Randomize Teams</button>
-              <button id='join-observers' class='join-team'>Join Observers</button>
-              <ul id="observers-list"></ul>
-            </div>
-          </div>
-          <div id="card-packs">
-            <h2>Card Packs</h2>
-            <p id='word-pool'>Word Pool</p>
-            <input type="checkbox" name="show-all-card-packs" id="show-all-card-packs" />
-            <label for="show-all-card-packs" id="show-all-card-packs-label">
-              Show all card packs
-            </label>
-          </div>
-          <div id="controls">
-              <label id="timer-slider-label" for="timer">Timer Length</label>
-              <input type="range" id="timer-slider" name="timer" min="0.5" max="5" value="1.0" step="0.5"/>
-          </div>
-      </div>
-      <div id="app">
-        <div id="info">
-          <p id='score'><span id='score-red'></span> - <span id='score-blue'></span></p>
-          <h2 id='turn'><span id='status'></span> <span id='timer'></span>
-            <span id='clue-display-container'>
-              <span id='clue-display'></span>
-              <span id='guesses-status'>[used
-                <span id='guesses-used'>0</span> of <span id='guesses-available'>?</span>
-              guesses]</span>
-            </span>
-          </h2>
-          <button id='end-turn'>End Turn</button>
-        </div>
-        <div id="clue-form">
-          Click on the words you intend to clue on:
-          <span id="clue-words-list"></span>
-          <form name="clue">
-            <input type="text" id="clue-word" autocomplete="off">
-            <select id="clue-count">
-              <option value="" selected></option>
-              <option value="0">0</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5</option>
-              <option value="6">6</option>
-              <option value="7">7</option>
-              <option value="8">8</option>
-              <option value="9">9</option>
-              <option value="unlimited">∞</option>
-            </select>
-            <button id='declare-clue'>Announce Clue</button>
-          </form>
-        </div>
-        <div id="board">
-          <div class='row' id='row-1'>
-            <button class='tile' onClick="tileClicked(0,0)"></button>
-            <button class='tile' onClick="tileClicked(0,1)"></button>
-            <button class='tile' onClick="tileClicked(0,2)"></button>
-            <button class='tile' onClick="tileClicked(0,3)"></button>
-            <button class='tile' onClick="tileClicked(0,4)"></button>
-          </div>
-          <div class='row' id='row-2'>
-            <button class='tile' onClick="tileClicked(1,0)"></button>
-            <button class='tile' onClick="tileClicked(1,1)"></button>
-            <button class='tile' onClick="tileClicked(1,2)"></button>
-            <button class='tile' onClick="tileClicked(1,3)"></button>
-            <button class='tile' onClick="tileClicked(1,4)"></button>
-          </div>
-          <div class='row' id='row-3'>
-            <button class='tile' onClick="tileClicked(2,0)"></button>
-            <button class='tile' onClick="tileClicked(2,1)"></button>
-            <button class='tile' onClick="tileClicked(2,2)"></button>
-            <button class='tile' onClick="tileClicked(2,3)"></button>
-            <button class='tile' onClick="tileClicked(2,4)"></button>
-          </div>
-          <div class='row' id='row-4'>
-            <button class='tile' onClick="tileClicked(3,0)"></button>
-            <button class='tile' onClick="tileClicked(3,1)"></button>
-            <button class='tile' onClick="tileClicked(3,2)"></button>
-            <button class='tile' onClick="tileClicked(3,3)"></button>
-            <button class='tile' onClick="tileClicked(3,4)"></button>
-          </div>
-          <div class='row' id='row-5'>
-            <button class='tile' onClick="tileClicked(4,0)"></button>
-            <button class='tile' onClick="tileClicked(4,1)"></button>
-            <button class='tile' onClick="tileClicked(4,2)"></button>
-            <button class='tile' onClick="tileClicked(4,3)"></button>
-            <button class='tile' onClick="tileClicked(4,4)"></button>
-          </div>
-        </div>
-        <div id="toggles">
-          <div class='toggle' id='player-difficulty'>
-            <button id='difficulty-normal' disabled>Normal</button>
-            <button id='difficulty-hard'>Hard</button>
-          </div>
-          <div class='toggle'>
-              <button id="mode-casual" disabled>Casual</button>
-              <button id="mode-timed">Timed</button>
-            </div>
-          <div class='toggle'>
-            <button id='consensus-single' disabled>Single</button>
-            <button id='consensus-consensus'>Consensus</button>
-          </div>
-          <div class='toggle'>
-            <button id='notifications-off' disabled>Silent</button>
-            <button id='notifications-on'>Notify</button>
-          </div>
-          <button id='new-game'>New Game</button>
-        </div>
-      </div>
-      <div id="right">
-        <div id="log"></div>
-      </div>
-      <div id="space"></div>
-    </div>
-  </div>
-</body>
-<script language="javascript" type="text/javascript" src="js/clues-for-two.js"></script>
 
+  <!-- Joining a room -->
+  <main id="lobby">
+    <div class="half patterned" data-team="red"></div>
+    <div class="half patterned" data-team="blue"></div>
+    <div class="lobby-card">
+      <h1>Clues For Two</h1>
+      <p>Two teams, one board of words. Create a room, then share the link with your friends.</p>
+      <form id="join-form" method="post" novalidate>
+        <label for="nickname">Nickname</label>
+        <input id="nickname" name="nickname" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false">
+        <label for="room">Room name</label>
+        <input id="room" name="room" maxlength="20" autocomplete="off" spellcheck="false">
+        <label for="password">Password <span class="optional">(optional)</span></label>
+        <input id="password" name="password" type="password" maxlength="40" autocomplete="off">
+        <p id="join-error" class="error" role="alert"></p>
+        <div class="buttons">
+          <button class="button primary" value="joinRoom">Join room</button>
+          <button class="button" value="createRoom">Create room</button>
+        </div>
+      </form>
+      <button class="link" data-opens="help">How to play</button>
+    </div>
+  </main>
+
+  <!-- Playing -->
+  <div id="game">
+    <header id="topbar">
+      <h1>Clues For Two</h1>
+      <p id="room-name"></p>
+      <button id="invite" class="button small">Invite</button>
+      <button class="button small" data-opens="help">How to play</button>
+      <button id="leave" class="button small">Leave</button>
+    </header>
+
+    <main id="play">
+      <section id="turn" aria-label="Current turn">
+        <div class="side patterned" data-team="red"></div>
+        <div class="side patterned" data-team="blue"></div>
+        <p class="remaining" id="remaining-red"></p>
+        <div id="turn-text">
+          <p id="turn-status"></p>
+          <h2 id="turn-headline" tabindex="-1"></h2>
+          <p id="turn-detail"></p>
+        </div>
+        <p class="remaining" id="remaining-blue"></p>
+        <div id="timer" hidden><div id="timer-bar"></div><span id="timer-text"></span></div>
+      </section>
+
+      <section id="board" aria-label="Board"></section>
+
+      <section id="actions" aria-label="Actions">
+        <form id="clue-form" hidden>
+          <p id="clue-links"></p>
+          <div class="clue-fields">
+            <label for="clue-word">Clue</label>
+            <input id="clue-word" maxlength="40" autocomplete="off" autocapitalize="characters" enterkeyhint="send">
+            <span class="clue-number">
+              <label for="clue-count">Number</label>
+              <select id="clue-count">
+                <option value="">–</option>
+                <option>0</option>
+                <option>1</option>
+                <option>2</option>
+                <option>3</option>
+                <option>4</option>
+                <option>5</option>
+                <option>6</option>
+                <option>7</option>
+                <option>8</option>
+                <option>9</option>
+                <option value="unlimited">∞</option>
+              </select>
+            </span>
+            <button class="button primary">Give clue</button>
+          </div>
+        </form>
+        <div class="buttons">
+          <button id="end-turn" class="button">End turn <span class="marks"></span></button>
+          <span class="spacer"></span>
+          <button class="button" data-opens="settings">Settings</button>
+          <button id="new-game" class="button">New game</button>
+        </div>
+      </section>
+    </main>
+
+    <aside id="sidebar">
+      <section id="teams" aria-label="Teams">
+        <div class="team" data-team="red">
+          <h2 class="patterned" data-team="red"><span class="team-name"></span> <span class="wins"></span></h2>
+          <ul></ul>
+          <button class="button small join"></button>
+          <button class="button small become-spymaster"></button>
+        </div>
+        <div class="team" data-team="blue">
+          <h2 class="patterned" data-team="blue"><span class="team-name"></span> <span class="wins"></span></h2>
+          <ul></ul>
+          <button class="button small join"></button>
+          <button class="button small become-spymaster"></button>
+        </div>
+        <div id="observers"></div>
+        <div class="buttons">
+          <button id="randomize" class="button small">Shuffle teams</button>
+          <button id="observe" class="button small">Just watch</button>
+        </div>
+      </section>
+      <section id="log" aria-labelledby="log-title">
+        <h2 id="log-title">Clues so far</h2>
+        <ol id="log-list"></ol>
+      </section>
+    </aside>
+  </div>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog" class="dialog-header">
+      <h2 id="settings-title">Settings</h2>
+      <button class="button small">Done</button>
+    </form>
+    <p id="settings-observer" class="note">You're watching. Join a team to change the settings.</p>
+    <fieldset id="room-settings">
+      <legend class="visually-hidden">Room settings</legend>
+
+      <div class="setting">
+        <label for="timer-length">Turn timer</label>
+        <select id="timer-length">
+          <option value="off">Off</option>
+          <option value="30">30 seconds</option>
+          <option value="60">1 minute</option>
+          <option value="90">1½ minutes</option>
+          <option value="120">2 minutes</option>
+          <option value="150">2½ minutes</option>
+          <option value="180">3 minutes</option>
+          <option value="210">3½ minutes</option>
+          <option value="240">4 minutes</option>
+          <option value="270">4½ minutes</option>
+          <option value="300">5 minutes</option>
+        </select>
+      </div>
+
+      <fieldset class="setting" id="consensus">
+        <legend>Flipping a card</legend>
+        <label><input type="radio" name="consensus" value="single"> Any one teammate can do it</label>
+        <label><input type="radio" name="consensus" value="consensus"> The whole team must pick the same card</label>
+      </fieldset>
+
+      <fieldset class="setting" id="difficulty">
+        <legend>Difficulty</legend>
+        <label><input type="radio" name="difficulty" value="normal"> Normal</label>
+        <label><input type="radio" name="difficulty" value="hard"> Hard: spymasters can't tell which card is the assassin</label>
+        <p class="note" id="difficulty-locked">Fixed for this game, because a spymaster has seen the key.</p>
+      </fieldset>
+
+      <fieldset class="setting" id="packs">
+        <legend>Card packs</legend>
+        <p class="note"><span id="word-pool"></span> Changes apply from the next game.</p>
+        <div id="pack-list"></div>
+        <div id="custom-words-field">
+          <label for="custom-words">Your own words, separated by commas or new lines</label>
+          <textarea id="custom-words" rows="5" maxlength="100000" spellcheck="false" aria-describedby="custom-words-saved"></textarea>
+          <p class="note"><span id="custom-words-saved"></span> Up to 40 letters each.</p>
+        </div>
+      </fieldset>
+
+      <fieldset class="setting" id="colors">
+        <legend>Team colors</legend>
+        <div class="swatches" data-team="red"></div>
+        <div class="swatches" data-team="blue"></div>
+      </fieldset>
+
+      <div class="setting">
+        <button id="reset-score" class="button small" type="button">Reset wins to 0–0</button>
+      </div>
+    </fieldset>
+
+    <fieldset class="setting">
+      <legend>On this device</legend>
+      <label><input type="checkbox" id="notifications"> Notify me about new clues when I'm in another tab or app</label>
+      <p class="note" id="notifications-note" hidden></p>
+    </fieldset>
+  </dialog>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <form method="dialog" class="dialog-header">
+      <h2 id="help-title">How to play</h2>
+      <button class="button small">Done</button>
+    </form>
+    <p>Two teams race to find all of their secret agents, hidden behind the 25 words on the board.
+      Each team has a spymaster, who can see where everyone is.</p>
+    <h3>The spymaster gives a clue</h3>
+    <p>A clue is <b>one word and a number</b>. “Animal 3” means three words on the board have something to do with animals.
+      The clue can't be a word that is still showing on the board. Try to lead your team to your own agents only.</p>
+    <p>Tap the cards your clue is about before you give it. It counts them for you, and reminds you later which cards each
+      clue was for. Nobody else can see your selection until the game ends.</p>
+    <p>If a spymaster loses their connection, a teammate can take over.</p>
+    <h3>The team guesses</h3>
+    <p>Guess one card at a time. You get <b>one more guess than the number</b>, and you can stop whenever you like.
+      The room's settings decide whether one tap flips a card, or the whole team has to pick the same one.</p>
+    <ul>
+      <li><b>Your agent:</b> keep guessing.</li>
+      <li><b>A bystander:</b> your turn ends.</li>
+      <li><b>The other team's agent:</b> your turn ends, and you've helped them.</li>
+      <li><b>The assassin:</b> your team loses on the spot.</li>
+    </ul>
+    <p>The team that goes first has nine agents to find, the other team eight. The first to find them all wins.</p>
+    <h3>Good to know</h3>
+    <ul>
+      <li>A clue number of 0 or ∞ gives your team unlimited guesses. Use 0 to say “none of our words are about this”.</li>
+      <li>While you wait, you can tap cards to make “helpful” suggestions 😈 to the other team.</li>
+      <li>Once you've seen the key you stay spymaster until the next game.</li>
+    </ul>
+    <h3>Credits</h3>
+    <p>Based on the board game <a href="https://czechgames.com/en/codenames/">Codenames</a>, designed by Vlaada Chvátil and
+      published by Czech Games Edition, and on Codenames.plus by <a href="https://joemar.me">Joooop</a>
+      (<a href="https://twitter.com/J0ooop">@j0ooop</a>). Other code contributors:
+      <a href="https://aweirdimagination.net/~perelman/">Daniel Perelman</a> and
+      <a href="https://github.com/SayantaBhar">Sayanta Bhar</a>.
+      <a href="https://github.com/dperelman/clues-for-two/tree/master">View source code</a>.</p>
+  </dialog>
+
+  <dialog id="message" aria-labelledby="message-text">
+    <p id="message-text"></p>
+    <input id="message-value" aria-label="Invite link" readonly>
+    <div class="buttons">
+      <button id="message-ok" class="button primary">OK</button>
+      <button id="message-cancel" class="button">Cancel</button>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" popover="manual" hidden></div>
+  <div id="announcer" class="visually-hidden" aria-live="polite"></div>
+  <noscript>Clues For Two needs JavaScript.</noscript>
+</body>
+</html>

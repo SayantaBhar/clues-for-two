@@ -4,7 +4,7 @@ set -eu
 NO_PLAYERS_STATUS='{"players":0,"rooms":0}'
 DEFAULT_URL="http://localhost:2000"
 
-OPTIONS=nfh
+OPTIONS=nfhg
 LONGOPTS=dry-run,force,help,git-reset,git-pull
 
 # From https://stackoverflow.com/a/29754866
@@ -34,10 +34,7 @@ Usage: $0 [OPTIONS...] [URL]
                          the exit code will be 0 only if the server is unused
       -f, --force        perform redeploy even if server is in use
       -g, --git-pull     run "git pull" before redeploying
-          --git-reset    run "git fetch && git reset --hard "
-      -p, --pid=N        pid of a process
-      -e, --exe=FILE     name of a executable program file
-      -P, --path=PATH    absolute path name of a
+          --git-reset    run "git fetch && git reset --hard" to the upstream branch
 
 EOF
             exit 2
@@ -50,7 +47,7 @@ EOF
             force=y
             shift
             ;;
-        --git-pull)
+        -g|--git-pull)
             if [ "$git" = "n" ]
             then
                 git=pull
@@ -125,20 +122,24 @@ else
     echo "Redeploying..."
 fi
 
+# Shows a command, and runs it unless this is a dry run.
+run() {
+    echo "$*"
+    if [ "$dryrun" = "n" ]
+    then
+        "$@"
+    fi
+}
+
 if [ "$git" = "pull" ]
 then
-    echo "git pull"
-    [ "$dryrun" = "n" ] && git pull
+    run git pull
 elif [ "$git" = "reset" ]
 then
     remote_branch="$(git rev-parse --symbolic-full-name --abbrev-ref '@{u}')"
-    echo "git fetch"
-    [ "$dryrun" = "n" ] && git fetch
-    echo "git reset --hard $remote_branch"
-    [ "$dryrun" = "n" ] && git reset --hard "$remote_branch"
+    run git fetch
+    run git reset --hard "$remote_branch"
 fi
 
-echo "docker-compose build"
-[ "$dryrun" = "n" ] && docker-compose build
-echo "docker-compose up -d"
-[ "$dryrun" = "n" ] && docker-compose up -d
+run docker compose build
+run docker compose up -d
