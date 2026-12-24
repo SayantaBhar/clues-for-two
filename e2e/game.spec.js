@@ -188,6 +188,30 @@ test('a replaced tab stays out of the game until asked', async ({ browser }) => 
   await expect(tab.locator('#message-text')).toContainText('another tab')
 })
 
+test('moving the mouse counts as being here, but is not reported all the time', async ({ page }) => {
+  const reports = []
+  const record = data => { if (data?.includes('["active"')) reports.push(data) }
+  page.on('request', request => record(request.postData()))
+  page.on('websocket', webSocket => webSocket.on('framesent', ({ payload }) => record(String(payload))))
+  await page.goto('/')
+  await page.getByLabel('Room name').fill(`Room ${Math.random().toString(36).slice(2, 10)}`)
+  await join(page, 'Ann', 'Create room')
+
+  const move = async () => { for (let i = 0; i < 5; i++) await page.mouse.move(100 + i * 20, 200) }
+  await move()
+  await expect.poll(() => reports.length).toBe(1)
+  await move()
+  await page.waitForTimeout(300)
+  expect(reports.length).toBe(1)
+
+  await page.evaluate(() => {
+    const now = performance.now.bind(performance)
+    performance.now = () => now() + 61_000
+  })
+  await move()
+  await expect.poll(() => reports.length).toBe(2)
+})
+
 test('messages wait for each other instead of answering each other', async ({ page }) => {
   await page.goto('/')
   const answers = page.evaluate(async () => {

@@ -9,6 +9,7 @@ const NICKNAME_KEY = 'clues-for-two.nickname'
 const BROWSER_KEY = 'clues-for-two.browser'
 const SESSION_KEY = 'clues-for-two.session'
 const REPLY_TIMEOUT = 10000
+const ACTIVE_INTERVAL = 60000
 
 // The game may be hosted in a subdirectory.
 const socket = io({ path: new URL('socket.io', document.baseURI).pathname })
@@ -253,6 +254,16 @@ socket.on('afkWarning', async () => {
   const answer = await showMessage('Are you still here? You will be removed from the room soon.', { ok: "I'm here" })
   if (answer !== null) send('active')
 })
+
+// Following along counts as being here, even if teammates do all the tapping.
+let lastActive = -Infinity
+for (const event of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
+  document.addEventListener(event, () => {
+    if (!state || !socket.connected || performance.now() - lastActive < ACTIVE_INTERVAL) return
+    lastActive = performance.now()
+    socket.emit('active')
+  }, { passive: true })
+}
 
 socket.on('afkKicked', () => {
   saveSession(null)
